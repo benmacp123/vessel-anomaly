@@ -2,7 +2,7 @@
 that bans towed gear on the day.
 
 A position is "towing" when a fishing-type vessel reports 2.5-5.5 kn, the
-trawl speed band of de Souza et al. 2016 (84% of trawl positions;
+trawl speed band of de Souza et al. 2016 (the abstract reports 83%;
 literature-sourced). AIS carries no gear, so every towing position is
 assumed to be mobile bottom-tending gear; gillnetters and lobster boats
 hauling at similar speeds are false positives the rule cannot avoid.

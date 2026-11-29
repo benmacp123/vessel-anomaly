@@ -10,7 +10,7 @@ pins the SHA-256 of every committed input the detectors read (reference
 layers, the tuning coverage grid, the extract checksums).
 
 ``make freeze`` writes ``config/frozen.sha256`` too. It is committed once,
-before the held-out block is read, and ``scripts/score_heldout.py`` refuses
+before the held-out block is read, and ``scripts/evaluate.py`` (``make score``) refuses
 to run if the configuration's hash differs from it.
 """
 
@@ -39,7 +39,7 @@ INPUTS = (
     "data/extract/us/SHA256SUMS",
     "results/coverage/tuning_coverage.parquet",
 )
-# Decided 2026-10-24 (PLAN.md "Scored closures"): the five headline
+# Decided 2026-10-24 (scored closures): the five headline
 # candidates, kept as headline only with at least MIN_VESSELS vessels and
 # MIN_EVENTS events on the tuning block; the rule was fixed before any
 # held-out read.

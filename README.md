@@ -3,9 +3,11 @@
 [![Python Applications test with GitHub Actions](https://github.com/benmacp123/vessel-anomaly/actions/workflows/main.yml/badge.svg)](https://github.com/benmacp123/vessel-anomaly/actions/workflows/main.yml)
 
 Can a small, reproducible pipeline flag vessel behaviour worth a fisheries
-analyst's attention, and how often is it right? The detectors cover fishing
-inside a closure that bans the gear in use, unexplained AIS gaps, encounters
-at sea and loitering, all run on public AIS tracks.
+analyst's attention, and how often is it right? The detectors cover apparent
+fishing inside a closure that bans towed gear (AIS does not record gear),
+unexplained AIS gaps, encounters at sea and loitering, all run on public AIS
+tracks. This version does not answer the second half: no precision is known
+for any real alert.
 
 **Status:** detectors built and scored once on a held-out block (US
 Northeast, 2024); see [Results](#results). The detectors also run as a
@@ -22,16 +24,16 @@ per-message design; see [Service and cost](#service-and-cost).
   treated as a signal.
 - A coverage mask records where the receivers cannot see, and gaps are only
   reported inside it.
-- Thresholds are tuned on one block of data, frozen, and scored once on a
-  held-out block.
+- Thresholds are frozen as they stood after work on one block of data, with
+  no threshold search, and scored once on a held-out block.
 
 ## How it works
 
 The diagram shows the architecture as it stands and is updated as parts
 are built. Solid boxes and arrows exist; dashed ones are planned. The
-study region is the US Northeast (Gulf of Maine and Georges Bank) in 2024;
-Norwegian data, with logbooks kept independently of AIS, is a
-qualitative cross-check.
+study region is the US Northeast (Gulf of Maine and Georges Bank) in 2024.
+A comparison with Norwegian data, whose logbooks are kept independently of
+AIS, is planned (v2) and not built.
 
 ```mermaid
 flowchart TB
@@ -44,7 +46,7 @@ flowchart TB
     evaluation["Evaluation<br>evaluation/, results/<br>frozen thresholds,<br>held-out block scored once"]
     service["Service<br>cloud/<br>publisher, processor,<br>state store, alert sink"]
     demo["Demo and cost note<br>Docker live map,<br>cloud/cost.py"]
-    norway[("Norwegian cross-check<br>HAIS, logbooks, VMS")]
+    norway[("Norwegian comparison (planned, v2)<br>HAIS, logbooks, VMS")]
 
     sources --> build --> data
     data --> sim --> stream
@@ -163,7 +165,7 @@ flowchart TB
   MMSIs, so VMS positions are matched to AIS tracks by time and place. A
   test week matched 84% of call signs to a unique MMSI, but none of that
   week's towed hauls fell inside the area covered by the AIS data, so
-  Norway is a cross-check rather than the scored region.
+  the US became the scored region and no Norwegian comparison was built.
 - **Committed extract:** fishing-vessel positions for four tuning and
   four held-out weeks, with MMSIs replaced by salted hashes and each block
   holding a different half of the fleet. Provenance, terms and checksums
@@ -184,12 +186,18 @@ below is from [results/evaluation/](results/evaluation/); the tuning-block
 figures beside it are the same run on the data the thresholds came from.
 
 There is no ground truth for illegal behaviour in US AIS, so the results
-come in two kinds that must not be mixed: recall on events planted into
-real tracks, and alert rates on the real data. A real alert is "apparent"
+come in two kinds that must not be mixed: implementation checks on events
+planted into real tracks, and alert rates on the real data. A real alert is "apparent"
 behaviour worth a look, never a confirmed violation, and no precision is
 claimed for it.
 
-### Recall on planted events
+### Implementation checks on planted events
+
+These show whether the code finds events built to test it. They do not
+show how many real events it finds, or how often a real alert is right.
+The planted events share quantities with the rules: for closures,
+encounters and loitering a perfect score was close to guaranteed, and the
+gap planter meets two of the five gap criteria by construction.
 
 | Detector | Held-out: found / planted (95% interval) | Tuning | Planted negatives flagged (held-out) |
 |---|---|---|---|
@@ -237,12 +245,16 @@ edge, are in [heldout_alerts.csv](results/evaluation/heldout_alerts.csv).
 | GFW's published rule (12 h, 50 nm offshore) | 83 | 31 |
 | Loitering 8 h or more, per 1,000 vessel-days | 110 | 33 |
 
-- **The coverage mask does its job:** it removes two-thirds to three
-  quarters of gap alerts, those starting in cells without proven
-  reception or whose end cells heard no traffic that day.
-- **Class A rates are about three times the tuning block's**, for gaps
-  and loitering alike, and come from about 20 vessels. A few vessels
-  dominate four weeks of data, so rates move a lot between blocks.
+- **The coverage mask removes many gap alerts:** two-thirds to three
+  quarters of them, those starting in cells without proven reception or
+  whose end cells heard no traffic that day. This is a count only. How
+  many genuine silences it also removes has not been measured.
+- **Class A rates are higher than the tuning block's**, for gaps and
+  loitering alike. For gaps, resampling vessels puts the held-out to
+  tuning ratio at 2.8 (95% interval 1.2 to 18.6), so the direction is
+  likely real and the size very uncertain. The held-out gap alerts come
+  from about a third of the Class A vessels (20 to 23 of 63). The cause
+  is not known.
 - **Apparent fishing in the four scored closures:** 39 events from 16
   vessels (tuning: 109 from 28). Per 1,000 fishing-vessel-hours within
   10 km: Eastern Maine 47, Great South Channel 11, Western Gulf of Maine 6,
@@ -255,6 +267,9 @@ edge, are in [heldout_alerts.csv](results/evaluation/heldout_alerts.csv).
 
 ### Limits
 
+- The project set out to score its detectors against independent records
+  (Norwegian logbooks and vessel monitoring data). That was not done, so no
+  real alert has been checked against any independent record.
 - Recall is measured on planted events, which are cleaner than real ones
   (see the realism check); real recall is unknown.
 - Four weeks per block, two seasons, one region, terrestrial receivers
@@ -275,13 +290,17 @@ a live deployment would involve and to price it, without a cloud account.
   A processor takes one file per tick, pushes it through the stream,
   writes the tick's alerts (Parquet, and GeoJSON for the map), then
   commits the stream's checkpoint by swapping one pointer file. Each
-  commit records the files it consumed, so a crash at any point redoes
-  the uncommitted tick exactly once: nothing is lost or counted twice.
+  commit records the files it consumed. With one processor, enforced by a
+  file lock on a local directory, a restart redoes the uncommitted tick
+  without losing it or counting it twice.
 - **Checked:** `make demo` replays three tuning days at 1,800 times real
-  speed. Its alerts equal the batch run on the same days (13 closure, 120
-  gap, 12 loitering and 0 encounter events; 84,699 arrivals, each
-  received once), including after the processor is killed mid-run and
-  restarted. Tests cover five crash points.
+  speed. Its settled episodes equal the batch run on the same days (13
+  closure, 120 gap, 12 loitering and 0 encounter events; 84,699 arrivals,
+  each received once), including after the processor is killed mid-run and
+  restarted. This does not cover incidents raised earlier: a gap incident
+  opens before the stream can tell whether the silence is explained (see
+  [Detection delay](#detection-delay-in-the-stream)). Tests cover five
+  crash points.
 - **Cost:** the work was timed four ways on the first three tuning days
   (`make measure`, one CPU thread) and priced from AWS's public price list
   (`make prices`; snapshot of 25 October 2026, us-east-1, before free
@@ -369,7 +388,7 @@ and Compose v2 (no venv needed):
 
 ```sh
 make demo        # replay three tuning days; map at http://localhost:8000
-make demo-check  # once the processor has exited: alerts equal batch
+make demo-check  # once the processor has exited: settled alerts equal batch
 make demo-down   # stop and remove the run's volume
 ```
 

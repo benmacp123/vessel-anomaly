@@ -1,12 +1,11 @@
-"""Real-data alert rates with Poisson intervals (PLAN.md, evaluation item 3).
+"""Real-data alert rates with Poisson intervals.
 
 Real alerts have no truth, so they are reported as rates, never as
 precision: gaps and loitering per 1,000 vessel-days, closure events per
 1,000 fishing-vessel-hours near each closure, every detector per day for
 the region.
 
-Gaps are reported three ways, so the coverage mask's effect can be seen
-(PLAN.md, evaluation item 7):
+Gaps are reported three ways, so the coverage mask's effect can be seen:
 
 - ``rule``: the unexplained-gap rule as built;
 - ``no_mask``: the same rule without the coverage and cells-heard checks;

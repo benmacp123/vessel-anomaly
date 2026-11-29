@@ -1,4 +1,4 @@
-"""How far planted gaps look like real ones (PLAN.md, evaluation item 9).
+"""How far planted gaps look like real ones.
 
 No published protocol validates injected AIS gaps, so two checks are
 reported (design reasoning, decided 2026-10-24):

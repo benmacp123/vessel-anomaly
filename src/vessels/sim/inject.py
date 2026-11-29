@@ -1,7 +1,7 @@
 """Plant synthetic events in a block of real positions, with fixed seeds.
 
 There is no US truth for any detector, so recall is measured on planted
-events (PLAN.md, evaluation item 2). Each planter takes real positions and
+events. Each planter takes real positions and
 returns them with planted cases plus a truth table, one row per case,
 ``label`` ``positive`` or a named negative. Every case is built from real
 tracks, so cadence, jitter and speed noise are real:

@@ -4,7 +4,7 @@ Injected (planted) events are the only US truth, so recall is measured on
 planted positives and false alarms on planted negatives (near misses,
 transits). A detection that overlaps no planted event is a real-data
 alert, not a false positive: real alerts are reported as rates, never as
-precision (PLAN.md, evaluation item 10).
+precision.
 """
 
 import math
